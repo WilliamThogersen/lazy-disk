@@ -35,6 +35,15 @@ pub fn count(value: u64) -> String {
     out
 }
 
+#[expect(clippy::cast_precision_loss, reason = "a rounded display value")]
+pub fn short(value: u64) -> String {
+    match value {
+        0..10_000 => count(value),
+        10_000..999_500 => format!("{:.0}k", value as f64 / 1e3),
+        _ => format!("{:.1}M", value as f64 / 1e6),
+    }
+}
+
 pub fn seconds(value: f64) -> String {
     if value < 10.0 { format!("{value:.1} s") } else { format!("{value:.0} s") }
 }
@@ -78,5 +87,14 @@ mod tests {
         assert_eq!(count(7), "7");
         assert_eq!(count(1234), "1 234");
         assert_eq!(count(6_403_174), "6 403 174");
+    }
+
+    #[test]
+    fn short_counts_round() {
+        assert_eq!(short(987), "987");
+        assert_eq!(short(9_876), "9 876");
+        assert_eq!(short(284_713), "285k");
+        assert_eq!(short(999_700), "1.0M");
+        assert_eq!(short(2_373_183), "2.4M");
     }
 }

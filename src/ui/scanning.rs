@@ -8,7 +8,6 @@ use gpui_kit::{
     canvas, div, hsla, point, px,
 };
 use std::f32::consts::TAU;
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 const SPINNER: f32 = 124.0;
@@ -22,11 +21,9 @@ const STEPS: u8 = 24;
 const FADE_IN: Duration = Duration::from_millis(420);
 
 pub fn view(scanning: &Scanning, cx: &mut Context<LazyDisk>) -> AnyElement {
-    let progress = &scanning.progress;
-    let bytes = progress.bytes.load(Ordering::Relaxed);
-    let files = progress.files.load(Ordering::Relaxed);
-    let dirs = progress.dirs.load(Ordering::Relaxed);
-    let elapsed = scanning.started.elapsed().as_secs_f64();
+    let shown = scanning.shown();
+    let (bytes, files, dirs) = (shown.bytes, shown.files, shown.dirs);
+    let elapsed = shown.at.duration_since(scanning.started).as_secs_f64();
     let share = scanning.target.volume.as_ref().map(|v| ratio(bytes, v.used()).min(0.99));
     let started = scanning.started;
     let center = if scanning.opening { String::new() } else { format::size(bytes) };
@@ -90,11 +87,11 @@ fn stat(value: String, label: &'static str) -> impl IntoElement {
 }
 
 fn scan_details(files: u64, dirs: u64, elapsed: f64) -> AnyElement {
-    let rate = if elapsed > 0.2 { format!("{}/s", format::count(per_second(files, elapsed))) } else { "-".into() };
+    let rate = if elapsed > 0.2 { format!("{}/s", format::short(per_second(files, elapsed))) } else { "-".into() };
     h_flex()
         .gap(px(18.))
-        .child(stat(format::count(files), "items"))
-        .child(stat(format::count(dirs), "folders"))
+        .child(stat(format::short(files), "items"))
+        .child(stat(format::short(dirs), "folders"))
         .child(stat(rate, "speed"))
         .child(stat(format::seconds(elapsed), "elapsed"))
         .into_any_element()

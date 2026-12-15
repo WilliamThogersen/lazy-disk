@@ -1,6 +1,7 @@
 use super::{Explore, LazyDisk, Screen, Stats, Target};
 use crate::scan::{self, Id, Progress, Tree, store};
 use gpui_kit::{Context, PathPromptOptions, PromptLevel, Window};
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -8,6 +9,7 @@ use std::time::{Duration, Instant};
 
 const MAX_LISTED: usize = 12;
 pub const KEPT: usize = 3;
+const SHOWN_EVERY: Duration = Duration::from_millis(500);
 const TICK: Duration = Duration::from_millis(50);
 
 type Outcome = anyhow::Result<(Tree, Stats)>;
@@ -18,7 +20,29 @@ pub struct Scanning {
     pub progress: Arc<Progress>,
     pub started: Instant,
     pub opening: bool,
+    pub shown: Cell<Shown>,
     slot: Slot,
+}
+
+#[derive(Clone, Copy)]
+pub struct Shown {
+    pub at: Instant,
+    pub bytes: u64,
+    pub files: u64,
+    pub dirs: u64,
+}
+
+impl Scanning {
+    pub fn shown(&self) -> Shown {
+        let last = self.shown.get();
+        if last.at.elapsed() < SHOWN_EVERY && last.files > 0 {
+            return last;
+        }
+        let progress = &self.progress;
+        let next = Shown { at: Instant::now(), bytes: progress.bytes.load(Ordering::Relaxed), files: progress.files.load(Ordering::Relaxed), dirs: progress.dirs.load(Ordering::Relaxed) };
+        self.shown.set(next);
+        next
+    }
 }
 
 impl LazyDisk {
@@ -102,7 +126,7 @@ impl LazyDisk {
             cx.notify();
             return;
         }
-        self.screen = Screen::Scanning(Scanning { target, progress, started: Instant::now(), opening, slot });
+        self.screen = Screen::Scanning(Scanning { target, progress, started: Instant::now(), opening, shown: Cell::new(Shown { at: Instant::now(), bytes: 0, files: 0, dirs: 0 }), slot });
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
             loop {
