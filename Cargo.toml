@@ -1,0 +1,48 @@
+[package]
+name = "lazy-disk"
+version = "0.1.0"
+edition = "2024"
+description = "Fast native disk space analyzer: scan a disk, see what fills it, clean it up"
+publish = false
+
+[dependencies]
+gpui-kit = { version = "0.12.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+rust-embed = { version = "8.14", features = ["include-exclude"] }
+rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+crossbeam-channel = "0.5"
+rustc-hash = "2"
+sysinfo = { version = "0.37", default-features = false, features = ["disk"] }
+trash = "5"
+anyhow = "1"
+serde_json = "1"
+lz4_flex = "0.14"
+dirs = "6"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+opt-level = 3
+overflow-checks = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+assert_is_empty = "allow"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+exit = "warn"
+expect_used = "warn"
+indexing_slicing = "warn"
+infinite_loop = "warn"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+panic = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+unwrap_used = "warn"
