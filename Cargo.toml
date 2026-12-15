@@ -1,6 +1,6 @@
 [package]
 name = "lazy-disk"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Fast native disk space analyzer: scan a disk, see what fills it, clean it up"
 publish = false
