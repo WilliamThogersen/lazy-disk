@@ -1,4 +1,5 @@
 pub mod assets;
+pub mod native_window;
 
 use std::path::Path;
 use std::process::Command;

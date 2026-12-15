@@ -210,7 +210,12 @@ fn sector(frame: &Frame, inner: f32, outer: f32, placed: Placed) -> Option<Path>
     builder.build().ok()
 }
 
-fn disc(x: f32, y: f32, radius: f32) -> Option<Path> {
+pub fn annulus(x: f32, y: f32, radii: (f32, f32), start: f32, end: f32) -> Option<Path> {
+    let frame = Frame { x, y, rings: Rings::new(0.0) };
+    sector(&frame, radii.0, radii.1, Placed { start, end, inner: 0.0, outer: 0.0, alpha: 1.0 })
+}
+
+pub fn disc(x: f32, y: f32, radius: f32) -> Option<Path> {
     let frame = Frame { x, y, rings: Rings::new(0.0) };
     let mut builder = PathBuilder::fill();
     builder.move_to(at(&frame, radius, 0.0));

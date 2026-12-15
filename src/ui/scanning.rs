@@ -4,20 +4,17 @@ use crate::chart::{motion, ratio};
 use crate::format;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, Bounds, ClickEvent, Context, FontWeight, Hsla, IntoElement, ParentElement as _, PathBuilder, Pixels, StatefulInteractiveElement as _, Styled, Window,
-    canvas, div, hsla, point, px,
+    Animation, AnimationExt as _, AnyElement, Bounds, ClickEvent, Context, FontWeight, IntoElement, ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled, Window, canvas, div, hsla, px,
 };
 use std::f32::consts::TAU;
 use std::time::{Duration, Instant};
 
 const SPINNER: f32 = 124.0;
-const BAND: f32 = 8.0;
-const RADII: [f32; 3] = [34.0, 44.0, 54.0];
+const BAND: f32 = 10.0;
+const RADII: [f32; 3] = [37.0, 47.5, 57.0];
 const SPEEDS: [f32; 3] = [0.55, -0.35, 0.22];
-const SHARES: [&[f32]; 3] = [&[0.36, 0.24, 0.2, 0.14], &[0.22, 0.18, 0.15, 0.12, 0.1, 0.09], &[0.16, 0.13, 0.12, 0.1, 0.09, 0.08, 0.07, 0.06]];
-const TRACK: f32 = 61.0;
-const GAP: f32 = 0.045;
-const STEPS: u8 = 24;
+const SHARES: [&[f32]; 3] = [&[0.38, 0.27, 0.2, 0.15], &[0.24, 0.19, 0.16, 0.14, 0.12, 0.09], &[0.17, 0.15, 0.13, 0.12, 0.11, 0.09, 0.08, 0.06]];
+const TRACK: f32 = 61.5;
 const FADE_IN: Duration = Duration::from_millis(420);
 
 pub fn view(scanning: &Scanning, cx: &mut Context<LazyDisk>) -> AnyElement {
@@ -106,39 +103,34 @@ fn opening_details() -> AnyElement {
     div().text_size(px(12.5)).text_color(Palette::faint()).child("Loading the saved scan").into_any_element()
 }
 
-fn arc(bounds: Bounds<Pixels>, radius: f32, width: f32, from: f32, to: f32, color: Hsla, window: &mut Window) {
-    let (w, h) = (bounds.size.width / px(1.0), bounds.size.height / px(1.0));
-    let (cx, cy) = (bounds.origin.x / px(1.0) + w / 2.0, bounds.origin.y / px(1.0) + h / 2.0);
-    let at = |angle: f32| point(px(cx + radius * angle.sin()), px(cy - radius * angle.cos()));
-    let mut builder = PathBuilder::stroke(px(width));
-    builder.move_to(at(from));
-    for index in 1..=STEPS {
-        builder.line_to(at(from + (to - from) * f32::from(index) / f32::from(STEPS)));
-    }
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color);
-    }
-}
-
 fn paint_spinner(bounds: Bounds<Pixels>, started: Instant, share: Option<f32>, window: &mut Window) {
     let seconds = started.elapsed().as_secs_f32();
     let grow = motion::ease_out((seconds / 0.9).min(1.0));
+    let (w, h) = (bounds.size.width / px(1.0), bounds.size.height / px(1.0));
+    let (x, y) = (bounds.origin.x / px(1.0) + w / 2.0, bounds.origin.y / px(1.0) + h / 2.0);
     for (ring, ((radius, speed), shares)) in RADII.iter().zip(SPEEDS).zip(SHARES).enumerate() {
         let depth = f32::from(u8::try_from(ring).unwrap_or(0));
         let turn = seconds * speed * TAU;
         let mut start = 0.0;
-        for (index, piece) in shares.iter().enumerate() {
+        for piece in shares {
             let span = piece * TAU * grow;
-            let hue = (0.30 + (start / TAU) * 0.92 + depth * 0.04).rem_euclid(1.0);
-            let pulse = 0.5 + 0.5 * (seconds * 1.6 + depth + f32::from(u8::try_from(index).unwrap_or(0)) * 0.7).sin();
-            let color = hsla(hue, 0.62, 0.58 + 0.05 * depth, 0.8 + 0.2 * pulse);
-            arc(bounds, *radius, BAND, turn + start + GAP, turn + start + span - GAP, color, window);
+            let hue = (0.30 + (start / TAU) * 0.92 + depth * 0.03).rem_euclid(1.0);
+            let color = hsla(hue, 0.7, 0.6 + 0.045 * depth, 1.0);
+            if let Some(path) = super::chart::annulus(x, y, (radius - BAND / 2.0, radius + BAND / 2.0), turn + start, turn + start + span) {
+                window.paint_path(path, color);
+            }
             start += span;
         }
     }
+    if let Some(path) = super::chart::disc(x, y, RADII[0] - BAND / 2.0 - 1.0) {
+        window.paint_path(path, hsla(0.0, 0.0, 0.14, 1.0));
+    }
     if let Some(share) = share {
-        arc(bounds, TRACK, 2.0, 0.0, TAU, hsla(0.0, 0.0, 1.0, 0.08), window);
-        arc(bounds, TRACK, 2.0, 0.0, TAU * share.max(0.005), Palette::accent(), window);
+        for (to, color) in [(TAU, hsla(0.0, 0.0, 1.0, 0.07)), (TAU * share.max(0.005), Palette::accent())] {
+            if let Some(path) = super::chart::annulus(x, y, (TRACK - 1.5, TRACK + 1.5), 0.0, to) {
+                window.paint_path(path, color);
+            }
+        }
     }
     window.request_animation_frame();
 }

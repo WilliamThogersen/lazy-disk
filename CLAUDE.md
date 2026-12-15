@@ -78,7 +78,12 @@ fails with `tapi error: unknown architecture` (`arm64e.x1`).
   and an lz4 frame of records in breadth-first order (kind, size, child count, name), so first child and parent
   are rebuilt while reading and no ids are stored. Removed items are left out.
 - The window has fixed sizes the user cannot change: compact (640 wide, as tall as its rows) on the home and scan
-  screens, 1180 x 800 on a result. `fit_window` resizes from `render`, once per change.
+  screens, 1180 x 800 on a result. `fit_window` notices the change in `render`; `platform::native_window::transition`
+  then animates the frame through objc2-app-kit's safe bindings (`setFrame:display:animate:`, content min and max
+  size set to the new size), keeping the window's middle and pushing it back onto the screen. GPUI alone can only
+  resize, which keeps a corner fixed and does not animate. The call runs in a task spawned from `render`, as in Loqui:
+  inside the entity update GPUI cannot take the new size and the new area stays black. The content fades in, keyed by
+  `changes`.
 - Animations: a zoom in unfolds the clicked slice to the full circle while the rings slide inward; a zoom out does
   the reverse; a fresh result sweeps open ring by ring; hover colours ease over 150 ms. During a motion the paths are
   built each frame (`paint_moving`) and the canvas asks for the next frame; when it ends, the cached paths are used

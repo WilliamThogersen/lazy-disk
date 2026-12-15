@@ -13,7 +13,7 @@ use crate::ui::{self, Palette};
 use crate::volumes;
 use gpui_kit::component::{Theme, ThemeMode, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding, Menu, MenuItem, ParentElement as _, Pixels, Point,
+    Animation, AnimationExt as _, AnyElement, AppContext as _, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding, Menu, MenuItem, ParentElement as _, Pixels, Point,
     Render, Size, Styled, Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions, actions, div, point, px, size,
 };
 use std::f32::consts::TAU;
@@ -23,6 +23,7 @@ actions!(lazy_disk, [Quit, Back, Forward, Up, Rescan, OpenFolder, OpenSettings])
 
 const MAX_FOLDERS: usize = 6;
 const COMPACT_W: f32 = 640.0;
+const SCREEN_FADE: std::time::Duration = std::time::Duration::from_millis(320);
 const LARGE_W: f32 = 1180.0;
 const LARGE_H: f32 = 800.0;
 const ROW_H: f32 = 61.0;
@@ -55,6 +56,7 @@ pub struct LazyDisk {
     kept: Vec<Explore>,
     focus: FocusHandle,
     frame: Option<Frame>,
+    changes: u32,
     activation: Option<Subscription>,
 }
 
@@ -112,17 +114,6 @@ struct MainWindow(gpui_kit::WindowId);
 
 impl gpui_kit::Global for MainWindow {}
 
-fn reopen(view: &Entity<LazyDisk>, old: AnyWindowHandle, bounds: Bounds<Pixels>, cx: &mut App) {
-    let opened = gpui_kit::open_window(window::options(bounds), cx, |window, cx| {
-        view.update(cx, |app, cx| app.adopt(window, cx));
-        view.clone()
-    });
-    if let Ok((handle, _)) = opened {
-        cx.set_global(MainWindow(handle.window_id()));
-        let _ = old.update(cx, |_, window, _| window.remove_window());
-    }
-}
-
 struct SettingsWindow(Option<gpui_kit::AnyWindowHandle>);
 
 impl gpui_kit::Global for SettingsWindow {}
@@ -146,7 +137,7 @@ fn open_settings(cx: &mut gpui_kit::App) {
 
 impl LazyDisk {
     fn new(cx: &mut Context<Self>) -> Self {
-        let mut app = Self { screen: Screen::Home, places: Vec::new(), notice: None, store: store::dir(), kept: Vec::new(), focus: cx.focus_handle(), frame: None, activation: None };
+        let mut app = Self { screen: Screen::Home, places: Vec::new(), notice: None, store: store::dir(), kept: Vec::new(), focus: cx.focus_handle(), frame: None, changes: 0, activation: None };
         app.refresh_places();
         app
     }
@@ -325,13 +316,14 @@ impl LazyDisk {
         if previous == frame {
             return;
         }
-        if matches!(previous, Frame::Compact(_)) == matches!(frame, Frame::Compact(_)) {
-            window.resize(frame_size(frame));
-            return;
-        }
-        let bounds = window::around(window.bounds(), frame_size(frame), window.display(cx).map(|display| display.visible_bounds()));
-        let (view, old) = (cx.entity(), window.window_handle());
-        cx.defer(move |cx| reopen(&view, old, bounds, cx));
+        self.changes = self.changes.wrapping_add(1);
+        let wanted = frame_size(frame);
+        cx.spawn_in(window, async move |this, cx| {
+            if !platform::native_window::transition(wanted.width / px(1.0), wanted.height / px(1.0)) {
+                let _ = this.update_in(cx, |_, window, _| window.resize(wanted));
+            }
+        })
+        .detach();
     }
 }
 
@@ -365,6 +357,8 @@ impl Render for LazyDisk {
             Screen::Scanning(scanning) => ui::scanning::view(scanning, cx),
             Screen::Explore(_) => self.render_explore(cx),
         };
+        let body =
+            div().size_full().child(body).with_animation(ui::eid("screen", self.changes), Animation::new(SCREEN_FADE).with_easing(crate::chart::motion::ease_out), |el, t| el.opacity(0.15 + 0.85 * t));
         div()
             .size_full()
             .bg(Palette::canvas())

@@ -24,7 +24,7 @@ is") and in these docs. Checked by `scripts/check-no-comments.sh`. `unsafe_code`
 | 6 | Smallest scope | No global mutable state. A scan shares its state through one `Shared` value that lives for the scan | Review |
 | 7 | Check inputs and return values | File names are kept as bytes and shown lossily; sizes come from stat as typed fields. A `Result` is dropped only with `let _ =`, and each kind of drop has its reason in `CLAUDE.md` | `unused_must_use`; review |
 | 8 | Little preprocessor use | No `macro_rules!`; library macros (`derive`, `actions!`, `json!`) are fine | Review |
-| 9 | Restricted pointer use | No `unsafe`. Platform calls go through safe crates (rustix, sysinfo, trash) | `unsafe_code = "forbid"` |
+| 9 | Restricted pointer use | No `unsafe`. Platform calls go through safe crates (rustix, sysinfo, trash, objc2-app-kit) | `unsafe_code = "forbid"` |
 | 10 | Zero warnings | `clippy::pedantic` plus the lints above, 0 warnings, `cargo fmt --check` | `scripts/check.sh` |
 
 Release builds keep overflow checks on.
