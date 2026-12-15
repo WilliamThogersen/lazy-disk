@@ -16,8 +16,12 @@
 ## Install
 
 ```sh
-brew install --cask WilliamThogersen/tap/lazy-disk
+brew tap WilliamThogersen/tap
+brew trust WilliamThogersen/tap
+brew install --cask lazy-disk
 ```
+
+Recent Homebrew only loads casks from taps you trust, hence the middle line.
 
 Apple silicon, macOS 13 or later. The app is signed ad hoc, not notarized; the cask removes the quarantine flag so
 it opens. You can also download `LazyDisk-<version>-arm64.tar.gz` from
