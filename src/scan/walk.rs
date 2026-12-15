@@ -72,7 +72,7 @@ struct Shared {
 }
 
 pub fn threads() -> usize {
-    std::thread::available_parallelism().map_or(8, |n| n.get() * 3).min(MAX_THREADS)
+    std::thread::available_parallelism().map_or(8, |n| n.get() * 4 / 3).clamp(4, MAX_THREADS)
 }
 
 pub fn scan(root: &Path, name: String, threads: usize, progress: &Arc<Progress>) -> anyhow::Result<Tree> {

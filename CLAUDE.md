@@ -43,7 +43,7 @@ fails with `tapi error: unknown architecture` (`arm64e.x1`).
 
 ## Why the code is the way it is
 
-- Performance first. The scanner runs `available_parallelism * 3` threads (at most 64) over one MPMC queue of
+- Performance first. The scanner runs `available_parallelism * 4 / 3` threads (4 to 64) over one MPMC queue of
   folders. Each folder is opened once and its entries are read with `readdir` (d_type) and `fstatat` relative to the
   folder's descriptor (rustix), so no full path is resolved per file. Folders found by d_type are not stat'ed at all:
   their device is checked with `fstat` when they are opened.
@@ -52,7 +52,12 @@ fails with `tapi error: unknown architecture` (`arm64e.x1`).
 - On the machine it was measured on, endpoint security software makes every file syscall expensive: scans are bound
   by kernel time, not ours.
   Measured: `~/Library` (700k items) 6 s vs 19.7 s for `du -sk`; the startup disk (8M items) about 50 s.
-  More threads past ~3 per core only add kernel time.
+  Threads, measured on 12 cores: `~/Library` 4.4 s with 8, 5.5 s with 16, 7.5 s with 36; `~/Developer` (4.2M) 30 s
+  with 8, 24 s with 16, 24 s with 36. Past ~16 the threads only wait on the same kernel locks (sys time 160 s to
+  200 s). Our own code is about 3% of the CPU time: the rest is in the kernel.
+- `getattrlistbulk` (attributes of ~800 entries per call) would cut the syscalls most. The `getattrlistbulk` crate
+  was looked at and not used: it opens folders by full path following symlinks, and does not return the device or
+  link count needed to stay on one disk and count hard links once.
 - The tree is an arena: 32-byte `Node`s in one `Vec`, names in one byte pool, children of a folder contiguous (a
   folder's entries are added in one batch). Children are ordered by size through a separate `order` array, so a node's
   id never changes: removing items after Move to Trash re-sorts `order` and leaves every id (view root, history,
